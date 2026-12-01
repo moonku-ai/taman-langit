@@ -784,7 +784,13 @@ function loadKeeperGLB(){
     model.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
     fitToSize(model, KEEPER_TARGET_HEIGHT);
     if(keeperState.procedural) keeper.remove(keeperState.procedural);
-    keeper.add(model);
+    // PENTING: bungkus model dalam Group — loop utama mengeset
+    // body.position.y = sin(t)*0.06 (animasi bob) pada keeper.children[0];
+    // tanpa wrapper, bob itu MENIMPA offset kaki-dari-fitToSize di
+    // model.position.y dan model tenggelam ~1,2 unit ke dalam tanah.
+    const wrap=new THREE.Group();
+    wrap.add(model);
+    keeper.add(wrap);
     keeperState.glb=true; keeperState.procedural=null;
     keeperState.armR=null; keeperState.armL=null; keeperState.head=null;
     console.log('[Taman Langit] Keeper GLB loaded:', KEEPER_GLB_URL);
