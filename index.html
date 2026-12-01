@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23ff7ad9'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ffe66d'/%3E%3C/svg%3E">
+<title>Taman Langit — Sky Garden · Meshy Z-Axis Awards (XR)</title>
+<!--
+  TAMAN LANGIT (Sky Garden) — an explorable floating-garden XR world.
+  Original work by Moonku AI for the Meshy Z-Axis Awards, track XR.
+  Built with three.js r187 (vendored locally in ./vendor — no CDN needed).
+  3D assets: Meshy AI (the Garden Keeper, see MESHY_SWAP) + procedural.
+  All plants, islands, clouds, pond and wildlife are generated in code.
+-->
+<style>
+  :root{
+    --ink:#0e2a23; --paper:#f6fbf3; --gold:#e9b44c; --teal:#0f766e;
+    --glass:rgba(8,32,28,.55); --glass-brd:rgba(255,255,255,.28);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1030;
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink)}
+  #app{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+
+  /* ---------- Title overlay ---------- */
+  #title{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:24px;
+    background:radial-gradient(120% 90% at 50% 0%,rgba(20,60,90,.18),rgba(5,10,30,.62) 78%);
+    transition:opacity .6s}
+  #title.hidden{opacity:0;pointer-events:none}
+  #title .kicker{font-size:13px;letter-spacing:.34em;color:#ffe9a8;font-weight:600;margin-bottom:14px}
+  #title h1{font-family:Georgia,"Times New Roman",serif;font-weight:600;
+    font-size:clamp(44px,9vw,92px);line-height:.95;color:#fdfdf6;
+    text-shadow:0 4px 30px rgba(0,0,0,.55)}
+  #title h1 em{font-style:italic;color:#bfe9c8}
+  #title p.sub{max-width:560px;margin:18px 0 6px;color:#e8f3e4;font-size:clamp(15px,2.4vw,19px);line-height:1.55}
+  #title p.sub2{max-width:520px;color:#c8dccd;font-size:13.5px;line-height:1.5;margin-bottom:26px}
+  #enterBtn{pointer-events:auto;cursor:pointer;border:0;border-radius:999px;
+    padding:16px 42px;font-size:19px;font-weight:700;color:#10231a;
+    background:linear-gradient(180deg,#ffe08a,#e9b44c);
+    box-shadow:0 10px 30px rgba(233,180,76,.45),inset 0 1px 0 #fff8;
+    transition:transform .15s,box-shadow .15s}
+  #enterBtn:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 16px 36px rgba(233,180,76,.55),inset 0 1px 0 #fff8}
+  #enterBtn:active{transform:scale(.98)}
+  #title .controls{margin-top:26px;color:#dcefe0;font-size:13px;line-height:1.9;opacity:.92}
+  #title .controls b{color:#ffe9a8;font-weight:600}
+  #title .credit{position:absolute;bottom:14px;left:0;right:0;font-size:11.5px;color:#a9c4b2;opacity:.85}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;inset:0;pointer-events:none;z-index:10;display:none}
+  #hud.on{display:block}
+  .pill{position:absolute;background:var(--glass);color:#fff;border:1px solid var(--glass-brd);
+    border-radius:14px;padding:9px 15px;backdrop-filter:blur(6px);
+    font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.45);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+  #bloomBox{top:calc(12px + env(safe-area-inset-top));left:12px;font-size:17px}
+  #bloomBox small{display:block;font-size:11.5px;opacity:.85;font-weight:500}
+  #bloomBox .bar{display:block;width:150px;height:7px;background:rgba(255,255,255,.28);
+    border-radius:4px;margin-top:6px;overflow:hidden}
+  #bloomBox .fill{height:100%;width:0%;background:linear-gradient(90deg,#8be9c9,#e9b44c);border-radius:4px;transition:width .5s}
+  #clockBox{top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    font-size:15px;display:flex;gap:8px;align-items:center}
+  #btnRow{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;
+    display:flex;gap:8px;pointer-events:auto}
+  .hbtn{cursor:pointer;border:1px solid var(--glass-brd);border-radius:12px;
+    background:var(--glass);color:#fff;font-weight:700;font-size:13.5px;
+    padding:9px 13px;backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.25)}
+  .hbtn:hover{background:rgba(20,60,55,.75)}
+  .hbtn[aria-pressed="true"]{background:rgba(233,180,76,.85);color:#10231a;border-color:#ffe08a}
+  .hbtn:disabled{opacity:.45;cursor:default}
+  #prompt{bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    font-size:16px;display:none;white-space:nowrap}
+  #prompt.on{display:block;animation:bob 1.6s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-4px)}}
+  #prompt .key{background:#ffe08a;color:#10231a;border-radius:6px;padding:1px 8px;font-weight:800;margin:0 2px}
+  #toast{top:calc(76px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    font-size:19px;font-weight:800;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.65);
+    opacity:0;transition:opacity .3s;white-space:nowrap;background:none;border:0;box-shadow:none}
+  #hint{bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    font-size:12.5px;opacity:.92;white-space:nowrap}
+  #plantCard{bottom:calc(52px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    display:none;text-align:center;max-width:min(92vw,430px)}
+  #plantCard.on{display:block}
+  #plantCard .nm{font-family:Georgia,serif;font-size:20px;color:#ffe9a8}
+  #plantCard .ds{font-size:13px;opacity:.92;font-weight:500;margin-top:2px;line-height:1.45}
+  @media (max-width:640px){
+    #hint{display:none}
+    #bloomBox{font-size:14px} #bloomBox .bar{width:104px}
+    #clockBox{display:none}
+    .hbtn{font-size:12px;padding:8px 10px}
+    #prompt{font-size:14px;bottom:calc(150px + env(safe-area-inset-bottom))}
+  }
+
+  /* ---------- Touch controls ---------- */
+  #touch{position:absolute;inset:0;pointer-events:none;z-index:9;display:none}
+  #touch.on{display:block}
+  #stick{position:absolute;left:22px;bottom:calc(26px + env(safe-area-inset-bottom));
+    width:124px;height:124px;border-radius:50%;pointer-events:auto;
+    background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.35)}
+  #stickKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;
+    transform:translate(-50%,-50%);background:rgba(255,255,255,.55);
+    box-shadow:0 2px 10px rgba(0,0,0,.35)}
+  #touchBtns{position:absolute;right:18px;bottom:calc(30px + env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;gap:10px;pointer-events:auto}
+  #touchBtns .hbtn{width:64px;height:64px;border-radius:50%;font-size:11px;padding:0;
+    display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2}
+
+  #nogl{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;
+    background:#0b1030;color:#fff;text-align:center;padding:30px;font-size:17px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="title">
+  <div class="kicker">MESHY Z-AXIS AWARDS · XR</div>
+  <h1>Taman <em>Langit</em></h1>
+  <p class="sub">A floating sky garden above the clouds. Wander glowing groves,
+    wake sleeping flowers, and meet the Garden Keeper — by day, or under the stars.</p>
+  <p class="sub2">Sebuah taman melayang di atas awan. Jelajahi, buat 12 tanaman bercahaya mekar,
+    dan temui Penjaga Taman. Bisa juga dibuka dengan headset VR.</p>
+  <button id="enterBtn">Masuk Taman</button>
+  <div class="controls">
+    <b>WASD</b> berjalan &nbsp;·&nbsp; <b>Mouse</b> melihat &nbsp;·&nbsp; <b>E</b> mekar &nbsp;·&nbsp;
+    <b>F</b> terbang &nbsp;·&nbsp; <b>N</b> siang / malam &nbsp;·&nbsp; <b>Spasi</b> naik · <b>Shift</b> turun<br>
+    Di HP: joystick kiri untuk berjalan, geser kanan untuk melihat, tombol ✦ untuk mekar.
+  </div>
+  <div class="credit">An original XR world by Moonku AI · 3D assets: Meshy AI + procedural · Built with three.js</div>
+</div>
+
+<div id="hud">
+  <div class="pill" id="bloomBox">✦ <span id="bloomCount">0</span> / 12 bunga mekar
+    <small>dekati tanaman bercahaya, lalu tekan E</small><span class="bar"><span class="fill" id="bloomFill"></span></span></div>
+  <div class="pill" id="clockBox"><span id="clockIcon">☀️</span><span id="clockLabel">Siang hari</span></div>
+  <div id="btnRow">
+    <button class="hbtn" id="todBtn" title="Siang / malam (N)">🌙 Malam</button>
+    <button class="hbtn" id="flyBtn" aria-pressed="false" title="Mode terbang (F)">🕊️ Terbang</button>
+    <button class="hbtn" id="soundBtn" aria-pressed="true" title="Suara (M)">🔊 Suara</button>
+    <button class="hbtn" id="vrBtn" title="Masuk VR">🥽 VR</button>
+  </div>
+  <div class="pill" id="prompt"><span class="key">E</span> lihat bunga mekar ✦</div>
+  <div class="pill" id="toast"></div>
+  <div class="pill" id="plantCard"><div class="nm"></div><div class="ds"></div></div>
+  <div class="pill" id="hint">WASD jalan · mouse lihat · E mekar · F terbang · N siang/malam</div>
+</div>
+
+<div id="touch">
+  <div id="stick"><div id="stickKnob"></div></div>
+  <div id="touchBtns">
+    <button class="hbtn" id="flyTouch">🕊️<br>Terbang</button>
+    <button class="hbtn" id="bloomTouch">✦<br>Mekar</button>
+    <button class="hbtn" id="todTouch">🌙<br>Malam</button>
+  </div>
+</div>
+
+<div id="nogl"><div>Peramban ini tidak mendukung WebGL.<br>Silakan buka Taman Langit di Chrome, Edge, Firefox, atau Safari terbaru.</div></div>
+
+<script type="importmap">
+{ "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+'use strict';
+
+/* =====================================================================
+   TAMAN LANGIT — Sky Garden (XR track)
+   Single-file three.js world. Original code, written from scratch.
+   Structure: CONFIG → utils → audio → world builders → keeper
+   (MESHY_SWAP) → player/controls → interaction → day/night → XR →
+   tour mode → UI wiring → boot.
+   ===================================================================== */
+
+const CONFIG = {
+  islandRadius: 26, islandTopY: 2.0, eyeHeight: 1.7,
+  walkSpeed: 7.5, flySpeed: 11, turnSpeed: 0.0042,
+  plantCount: 12, interactDist: 4.2,
+  fogDay: 0xbfd9e8, fogNight: 0x0b1030,
+  skyDayTop: 0x3f8fd2, skyDayBot: 0xdff3e4,
+  skyNightTop: 0x05081f, skyNightBot: 0x2a1a4a,
+  sunDay: 0xfff2cf, sunNight: 0x8fa8ff,
+  gravity: 0, // walking is clamped to island height; flying is free
+};
+
+/* ---------------- utils ---------------- */
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const smooth = t=>t*t*(3-2*t);
+const rand = (a=1,b)=> b===undefined ? Math.random()*a : a+Math.random()*(b-a);
+const TAU = Math.PI*2;
+function mulberry32(seed){ let s=seed>>>0; return ()=>{ s|=0; s=s+0x6D2B79F5|0;
+  let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t;
+  return ((t^t>>>14)>>>0)/4294967296; }; }
+const rng = mulberry32(20261130);
+function hexLerp(a,b,t){ const ca=new THREE.Color(a), cb=new THREE.Color(b);
+  return ca.lerp(cb,t); }
+
+/* URL params (tour / cover shots / tests) */
+const params = new URLSearchParams(location.search);
+const TOUR_MODE = params.get('tour')==='1';
+const AUTOSTART = TOUR_MODE || params.get('autostart')==='1';
+const FIXED_CAM = params.get('cam') ? params.get('cam').split(',').map(Number) : null;
+const FIXED_LOOK = params.get('look') ? params.get('look').split(',').map(Number) : null;
+const PARAM_TOD = params.get('tod');           // day | dusk | night
+const BLOOM_ALL = params.get('bloom')==='all';
+/* ?step=S — frame-stepped mode for video recording: every rendered frame
+   advances the world by exactly S seconds (default: real time). With
+   ?tour=1&step=0.1667 the tour is a pure function of frame number, so a
+   slow software renderer still yields perfectly even 6fps footage. */
+const STEP = params.get('step') ? parseFloat(params.get('step')) : null;
+/* In step mode the world only advances when the recorder sets
+   window.__stepOnce = true (one rendered frame per step). Between steps
+   animate() returns early, so the tour cannot race ahead during the slow
+   screenshot capture. */
+window.__stepOnce = false;
+
+/* ---------------- audio (all synthesised, Web Audio) ---------------- */
+const AudioSys = {
+  ctx:null, master:null, musicGain:null, muted:false, started:false,
+  init(){
+    if (this.ctx) return;
+    try{
+      this.ctx = new (window.AudioContext||window.webkitAudioContext)();
+      this.master = this.ctx.createGain(); this.master.gain.value = 0.55;
+      this.master.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.10;
+      this.musicGain.connect(this.master);
+      this.startAmbient();
+      this.started = true;
+    }catch(e){ /* audio unavailable — world still works */ }
+  },
+  resume(){ if (this.ctx && this.ctx.state==='suspended') this.ctx.resume(); },
+  setMuted(m){ this.muted=m; if(this.master) this.master.gain.value = m?0:0.55; },
+  tone(freq, dur, type='sine', vol=0.25, when=0, slideTo=null){
+    if(!this.ctx || this.muted) return;
+    const t0=this.ctx.currentTime+when, o=this.ctx.createOscillator(), g=this.ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(freq,t0);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol,t0+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g); g.connect(this.master); o.start(t0); o.stop(t0+dur+0.05);
+  },
+  /* one pentatonic chime per plant, pitch climbs with bloom order */
+  chime(step){
+    const scale=[523.25,587.33,659.25,783.99,880.00,1046.50,1174.66,1318.51,1567.98,1760.00,2093.00,2349.32];
+    const f=scale[clamp(step,0,scale.length-1)];
+    this.tone(f,1.6,'sine',0.22); this.tone(f*2,1.1,'sine',0.07,0.02);
+    this.tone(f*1.5,0.9,'triangle',0.08,0.08); this.tone(f/2,2.0,'sine',0.10,0);
+  },
+  sparkle(){ [1567,2093,2637].forEach((f,i)=>this.tone(f,0.5,'sine',0.06,i*0.07)); },
+  startAmbient(){
+    // slow breathing pad: two detuned sines + a fifth, LFO on gain
+    const pad=(f,vol)=>{ const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+      o.type='sine'; o.frequency.value=f; g.gain.value=vol;
+      const lfo=this.ctx.createOscillator(), lg=this.ctx.createGain();
+      lfo.frequency.value=0.07+Math.random()*0.05; lg.gain.value=vol*0.5;
+      lfo.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(this.musicGain);
+      o.start(); lfo.start(); };
+    pad(174.61,0.5); pad(261.63,0.35); pad(349.23,0.22);
+    // soft wind: looped filtered noise, very quiet
+    const len=this.ctx.sampleRate*2, buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
+    const d=buf.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+    const src=this.ctx.createBufferSource(); src.buffer=buf; src.loop=true;
+    const flt=this.ctx.createBiquadFilter(); flt.type='lowpass'; flt.frequency.value=320;
+    const ng=this.ctx.createGain(); ng.gain.value=0.035;
+    src.connect(flt); flt.connect(ng); ng.connect(this.master); src.start();
+  }
+};
+
+/* ---------------- renderer / scene ---------------- */
+const app = document.getElementById('app');
+let renderer;
+try{
+  renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+}catch(e){
+  document.getElementById('nogl').style.display='flex';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.xr.enabled = true;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(CONFIG.fogDay, 55, 160);
+const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 400);
+camera.position.set(0, CONFIG.islandTopY+CONFIG.eyeHeight+6, 24);
+
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x4a7c4f, 0.9); scene.add(hemi);
+const sun = new THREE.DirectionalLight(CONFIG.sunDay, 2.2);
+sun.position.set(30, 48, 18); sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-40; sun.shadow.camera.right=40;
+sun.shadow.camera.top=40; sun.shadow.camera.bottom=-40;
+sun.shadow.camera.far=140; sun.shadow.bias=-0.0008;
+scene.add(sun);
+const moonLight = new THREE.DirectionalLight(0x8fa8ff, 0.0);
+moonLight.position.set(-25, 40, -20); scene.add(moonLight);
+const pondLight = new THREE.PointLight(0x66d9ff, 12, 22, 1.8);
+pondLight.position.set(8, CONFIG.islandTopY+1.2, -6); scene.add(pondLight);
+
+/* sky dome: gradient shader, colours lerped by time of day */
+const skyUniforms = {
+  topColor:{ value:new THREE.Color(CONFIG.skyDayTop) },
+  botColor:{ value:new THREE.Color(CONFIG.skyDayBot) },
+  offset:{ value:20 }, exponent:{ value:0.7 },
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(180, 24, 14),
+  new THREE.ShaderMaterial({
+    uniforms: skyUniforms, side: THREE.BackSide, depthWrite:false, fog:false,
+    vertexShader:`varying vec3 vP; void main(){ vP=position;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader:`uniform vec3 topColor; uniform vec3 botColor;
+      uniform float offset; uniform float exponent; varying vec3 vP;
+      void main(){ float h=normalize(vP+vec3(0.0,offset,0.0)).y;
+      gl_FragColor=vec4(mix(botColor,topColor,pow(max(h,0.0),exponent)),1.0); }`,
+  }));
+scene.add(sky);
+
+/* sun disc + moon disc + stars */
+function discSprite(color, size){
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d'), grd=g.createRadialGradient(64,64,8,64,64,64);
+  grd.addColorStop(0,'#ffffff'); grd.addColorStop(0.35,color); grd.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=grd; g.fillRect(0,0,128,128);
+  const tex=new THREE.CanvasTexture(c);
+  const m=new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false, fog:false });
+  const s=new THREE.Sprite(m); s.scale.set(size,size,1); return s;
+}
+const sunDisc = discSprite('#ffd76a', 26); sunDisc.position.set(90, 70, -120); scene.add(sunDisc);
+const moonDisc = discSprite('#dfe8ff', 16); moonDisc.position.set(-80, 62, -110);
+moonDisc.material.opacity=0; scene.add(moonDisc);
+const starGeo = new THREE.BufferGeometry();
+{ const n=420, pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++){ const th=rng()*TAU, ph=Math.acos(rand(0.05,0.9));
+    const r=165; pos[i*3]=r*Math.sin(ph)*Math.cos(th); pos[i*3+1]=r*Math.cos(ph)+8; pos[i*3+2]=r*Math.sin(ph)*Math.sin(th); }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(pos,3)); }
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+  color:0xffffff, size:1.6, sizeAttenuation:false, transparent:true, opacity:0, fog:false }));
+scene.add(stars);
+
+/* soft radial glow sprite texture, reused by flowers / lanterns / pond */
+function glowTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d'), grd=g.createRadialGradient(64,64,4,64,64,64);
+  grd.addColorStop(0,'rgba(255,255,255,1)'); grd.addColorStop(0.4,'rgba(255,255,255,.45)');
+  grd.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=grd; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+}
+const glowTex = glowTexture();
+function glowSprite(color, size, opacity=0.85){
+  const m=new THREE.SpriteMaterial({ map:glowTex, color, transparent:true,
+    opacity, depthWrite:false, blending:THREE.AdditiveBlending });
+  const s=new THREE.Sprite(m); s.scale.set(size,size,1); return s;
+}
+
+/* ---------------- the floating island ---------------- */
+const world = new THREE.Group(); scene.add(world);
+function grassMaterial(){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d'); g.fillStyle='#69b34c'; g.fillRect(0,0,256,256);
+  for(let i=0;i<900;i++){ g.fillStyle=`rgba(${40+rng()*60|0},${120+rng()*90|0},${40+rng()*50|0},.28)`;
+    g.fillRect(rng()*256, rng()*256, 1.5, 1.5+rng()*2); }
+  for(let i=0;i<60;i++){ g.fillStyle='rgba(90,180,90,.20)';
+    g.beginPath(); g.arc(rng()*256,rng()*256,6+rng()*16,0,TAU); g.fill(); }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(6,6);
+  t.colorSpace=THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map:t, roughness:1 });
+}
+{
+  // grassy top disc
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(CONFIG.islandRadius, CONFIG.islandRadius-1.5, 2.2, 48),
+    grassMaterial());
+  top.position.y = CONFIG.islandTopY-1.1; top.receiveShadow=true; world.add(top);
+  // rocky underside: inverted cone + lumps
+  const rockMat = new THREE.MeshStandardMaterial({ color:0x8a6f56, roughness:1, flatShading:true });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(CONFIG.islandRadius-1.5, 16, 24, 5), rockMat);
+  cone.rotation.x = Math.PI; cone.position.y = CONFIG.islandTopY-2.2-8; cone.castShadow=true; world.add(cone);
+  for(let i=0;i<9;i++){
+    const lump=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(1.5,3.4),0), rockMat);
+    const a=rng()*TAU, r=rand(4,CONFIG.islandRadius-4);
+    lump.position.set(Math.cos(a)*r, CONFIG.islandTopY-3-rand(2,9), Math.sin(a)*r);
+    lump.rotation.set(rng()*TAU,rng()*TAU,0); world.add(lump);
+  }
+  // rim: hanging vines + glowing crystals under the edge
+  const vineMat=new THREE.MeshStandardMaterial({ color:0x3f8f5f, roughness:1 });
+  for(let i=0;i<14;i++){
+    const a=i/14*TAU+rand(0.2), len=rand(1.5,3.5);
+    const vine=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.05,len,5), vineMat);
+    vine.position.set(Math.cos(a)*(CONFIG.islandRadius-0.4), CONFIG.islandTopY-1-len/2, Math.sin(a)*(CONFIG.islandTopY-0.4)*0+Math.sin(a)*(CONFIG.islandRadius-0.4));
+    world.add(vine);
+  }
+  const crysMat=new THREE.MeshStandardMaterial({ color:0x7fe7ff, emissive:0x2fb7d9, emissiveIntensity:1.4, roughness:.25 });
+  for(let i=0;i<8;i++){
+    const a=rng()*TAU;
+    const crys=new THREE.Mesh(new THREE.OctahedronGeometry(rand(0.5,0.9),0), crysMat);
+    crys.position.set(Math.cos(a)*(CONFIG.islandRadius-2), CONFIG.islandTopY-2.4-rand(3), Math.sin(a)*(CONFIG.islandRadius-2));
+    crys.rotation.set(rand(0.6),rng()*TAU,rand(0.6)); world.add(crys);
+  }
+}
+/* stone path: spawn → pond → keeper */
+const pathStones=[];
+{
+  const stoneMat=new THREE.MeshStandardMaterial({ color:0xcfc4ae, roughness:1 });
+  const pts=[[0,20],[0,14],[1,8],[3,2],[6,-3],[8,-6],[-4,16],[-8,10],[-12,4],[-14,-2],[12,14],[16,8],[18,0]];
+  pts.forEach(([x,z])=>{
+    const s=new THREE.Mesh(new THREE.CylinderGeometry(rand(0.9,1.3),rand(0.9,1.3),0.22,7), stoneMat);
+    s.position.set(x+rand(-0.4,0.4), CONFIG.islandTopY+0.11, z+rand(-0.4,0.4));
+    s.rotation.y=rng()*TAU; s.receiveShadow=true; world.add(s); pathStones.push(s);
+  });
+}
+/* satellite islets + glowing plank bridges */
+const islets=[];
+function makeIslet(x, z, r, y){
+  const g=new THREE.Group(); g.position.set(x,y,z);
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(r,r-0.6,1.6,20), grassMaterial());
+  top.position.y=-0.8; top.receiveShadow=true; g.add(top);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(r-0.6, r*1.1, 12), 
+    new THREE.MeshStandardMaterial({ color:0x8a6f56, roughness:1, flatShading:true }));
+  cone.rotation.x=Math.PI; cone.position.y=-0.8-0.8-r*0.55; g.add(cone);
+  world.add(g); islets.push(g); return g;
+}
+makeIslet(-30, -14, 7, CONFIG.islandTopY+1.5);
+makeIslet(30, -18, 6, CONFIG.islandTopY+3);
+makeIslet(4, -32, 5, CONFIG.islandTopY+0.5);
+function makeBridge(x1,z1,x2,z2,y){
+  const g=new THREE.Group();
+  const dx=x2-x1, dz=z2-z1, len=Math.hypot(dx,dz), n=Math.ceil(len/1.1);
+  const plankMat=new THREE.MeshStandardMaterial({ color:0xa9805a, roughness:.9 });
+  for(let i=0;i<n;i++){
+    const t=i/(n-1);
+    const p=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.14,1.7), plankMat);
+    p.position.set(lerp(x1,x2,t), y+Math.sin(t*Math.PI)*0.5, lerp(z1,z2,t));
+    p.rotation.y=Math.atan2(dx,dz)+Math.PI/2; p.rotation.x=Math.sin(t*Math.PI)*0.06;
+    p.castShadow=true; g.add(p);
+  }
+  // glow rope rails
+  const ropeMat=new THREE.MeshBasicMaterial({ color:0xffd76a });
+  [-0.85,0.85].forEach(off=>{
+    const rope=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,len,5), ropeMat);
+    const mx=(x1+x2)/2, mz=(z1+z2)/2;
+    rope.position.set(mx+Math.cos(Math.atan2(dx,dz))*off, y+1.0, mz-Math.sin(Math.atan2(dx,dz))*off);
+    rope.rotation.z=Math.PI/2; rope.rotation.y=-Math.atan2(dz,dx);
+    g.add(rope);
+  });
+  world.add(g);
+}
+makeBridge(-22,-10,-27,-13, CONFIG.islandTopY+0.6);
+makeBridge(22,-12,27,-16, CONFIG.islandTopY+1.2);
+makeBridge(2,-26,4,-29, CONFIG.islandTopY+0.4);
+
+/* drifting clouds below and around the island */
+const clouds=[];
+{
+  const cm=new THREE.MeshLambertMaterial({ color:0xffffff, transparent:true, opacity:0.92 });
+  for(let i=0;i<16;i++){
+    const g=new THREE.Group();
+    const puffs=3+Math.floor(rng()*3);
+    for(let j=0;j<puffs;j++){
+      const s=new THREE.Mesh(new THREE.SphereGeometry(rand(2.5,5.5),10,8), cm);
+      s.position.set(j*rand(2.5,4)-puffs*1.6, rand(-0.6,0.8), rand(-2,2));
+      s.scale.y=0.55; g.add(s);
+    }
+    const a=rng()*TAU, r=rand(28,70);
+    g.position.set(Math.cos(a)*r, rand(-14,6), Math.sin(a)*r);
+    g.userData={ speed:rand(0.15,0.5), phase:rng()*TAU };
+    scene.add(g); clouds.push(g);
+  }
+}
+
+/* ---------------- glowing plants (12 interactives) ---------------- */
+const PLANT_DEFS=[
+  { name:'Lumen Mekar',    color:0xff7ad9, desc:'Bunga raksasa yang menyimpan cahaya matahari siang di kelopaknya.', kind:'bloom',  pos:[-9,10] },
+  { name:'Anggrek Bulan',  color:0xb78cff, desc:'Anggrek ungu yang hanya mekar sempurna saat bulan naik.',      kind:'orchid', pos:[11,12] },
+  { name:'Lentera Pohon',  color:0xffc46b, desc:'Pohon kecil berbuah lentera — tiap buahnya lampu taman.',       kind:'tree',   pos:[-15,-4] },
+  { name:'Bintang Rumput', color:0x7fe7ff, desc:'Rumput kristal yang berdenyut seperti detak jantung langit.',  kind:'reed',   pos:[14,2] },
+  { name:'Mawar Awan',     color:0xff8fa3, desc:'Mawar lembut yang kelopaknya seputih awan pagi.',              kind:'bloom',  pos:[5,17] },
+  { name:'Teratai Cahaya', color:0x8be9c9, desc:'Teratai kolam yang memantulkan bintang, siang maupun malam.',   kind:'lotus',  pos:[12,-9] },
+  { name:'Kuncup Senja',   color:0xffb36b, desc:'Kuncup oranye yang mekar perlahan mengikuti warna senja.',     kind:'bloom',  pos:[-5,-13] },
+  { name:'Pakis Bintang',  color:0x9dff8a, desc:'Pakis hijau neon — daunnya menulis pola bintang saat tertiup angin.', kind:'fern', pos:[-18,6] },
+  { name:'Melati Langit',  color:0xffffff, desc:'Melati putih kecil; wanginya konon bisa didengar, bukan dicium.', kind:'orchid', pos:[17,-13] },
+  { name:'Jamur Kunang',   color:0xffe66d, desc:'Jamur payung kuning yang menarangi jalan setapak di malam hari.', kind:'shroom', pos:[-11,-17] },
+  { name:'Tulip Aurora',   color:0x6bffce, desc:'Tulip hijau-aurora yang berubah warna tiap kali disentuh cahaya.', kind:'bloom', pos:[19,6] },
+  { name:'Bunga Penjaga',  color:0xff6b9d, desc:'Bunga kesayangan Penjaga Taman — mekarnya menandai taman yang lengkap.', kind:'bloom', pos:[-2,-19] },
+];
+const plants=[];
+const petalMat = c => new THREE.MeshStandardMaterial({ color:c, roughness:.5,
+  emissive:c, emissiveIntensity:0.35, side:THREE.DoubleSide });
+function buildPlant(def, idx){
+  const g=new THREE.Group();
+  const [x,z]=def.pos; g.position.set(x, CONFIG.islandTopY, z);
+  const stemMat=new THREE.MeshStandardMaterial({ color:0x2f7d4f, roughness:1 });
+  const coreMat=new THREE.MeshStandardMaterial({ color:def.color, emissive:def.color,
+    emissiveIntensity:1.6, roughness:.3 });
+  const glow=glowSprite(def.color, 3.4, 0.4); glow.position.y=2.2; g.add(glow);
+  const petals=new THREE.Group(); petals.position.y=2.0; g.add(petals);
+  if(def.kind==='bloom'||def.kind==='orchid'){
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.14,2.0,6), stemMat);
+    stem.position.y=1.0; g.add(stem);
+    for(let i=0;i<8;i++){
+      const p=new THREE.Mesh(new THREE.SphereGeometry(0.55,10,8), petalMat(def.color));
+      p.scale.set(1,0.45,1.7);
+      const a=i/8*TAU; p.position.set(Math.cos(a)*0.55,0.1+((i%2)*0.12),Math.sin(a)*0.55);
+      p.rotation.y=-a+Math.PI/2; p.rotation.x=-0.5; // folded shut
+      p.userData.closedRotX=-0.5; p.userData.openRotX=-1.25;
+      petals.add(p);
+    }
+    const core=new THREE.Mesh(new THREE.SphereGeometry(0.34,12,10), coreMat);
+    core.position.y=0.15; petals.add(core);
+  } else if(def.kind==='tree'){
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.4,2.6,7),
+      new THREE.MeshStandardMaterial({ color:0x6b4a2f, roughness:1 }));
+    trunk.position.y=1.3; g.add(trunk);
+    const leafMat=new THREE.MeshStandardMaterial({ color:0x3f9e58, roughness:1, flatShading:true });
+    [[0,3.4,0,2.2],[1.2,2.8,0.4,1.4],[-1.1,2.9,-0.4,1.4]].forEach(([lx,ly,lz,r])=>{
+      const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(r,0), leafMat);
+      leaf.position.set(lx,ly,lz); leaf.castShadow=true; g.add(leaf);
+    });
+    for(let i=0;i<5;i++){
+      const a=i/5*TAU+0.4;
+      const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.28,10,8), coreMat);
+      lamp.position.set(Math.cos(a)*1.3, 2.6+((i%2)*0.7), Math.sin(a)*1.3);
+      g.add(lamp);
+      const lg=glowSprite(0xffc46b,1.6,0.7); lg.position.copy(lamp.position); g.add(lg);
+    }
+    petals.position.y=0; // tree has no opening petals; bloom = lanterns flare
+  } else if(def.kind==='reed'){
+    for(let i=0;i<7;i++){
+      const a=i/7*TAU;
+      const blade=new THREE.Mesh(new THREE.ConeGeometry(0.12,rand(1.6,2.6),5),
+        new THREE.MeshStandardMaterial({ color:def.color, emissive:def.color, emissiveIntensity:0.8, roughness:.5 }));
+      blade.position.set(Math.cos(a)*0.4,1.1,Math.sin(a)*0.4);
+      blade.rotation.z=rand(-0.25,0.25); petals.add(blade);
+    }
+    const core=new THREE.Mesh(new THREE.OctahedronGeometry(0.4,0), coreMat);
+    core.position.y=0.4; petals.add(core);
+  } else if(def.kind==='lotus'){
+    const pad=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,0.16,12),
+      new THREE.MeshStandardMaterial({ color:0x2f8f5f, roughness:1 }));
+    pad.position.y=0.08; g.add(pad);
+    for(let i=0;i<7;i++){
+      const p=new THREE.Mesh(new THREE.SphereGeometry(0.5,10,8), petalMat(def.color));
+      p.scale.set(1,0.45,1.6);
+      const a=i/7*TAU; p.position.set(Math.cos(a)*0.45,0.25,Math.sin(a)*0.45);
+      p.rotation.y=-a+Math.PI/2; p.rotation.x=-0.5;
+      p.userData.closedRotX=-0.5; p.userData.openRotX=-1.2; petals.add(p);
+    }
+    const core=new THREE.Mesh(new THREE.SphereGeometry(0.3,12,10), coreMat);
+    core.position.y=0.3; petals.add(core);
+    petals.position.y=0.1;
+  } else if(def.kind==='fern'){
+    for(let i=0;i<8;i++){
+      const a=i/8*TAU;
+      const frond=new THREE.Mesh(new THREE.ConeGeometry(0.16,2.2,5),
+        new THREE.MeshStandardMaterial({ color:def.color, emissive:def.color, emissiveIntensity:0.5, roughness:.6 }));
+      frond.position.set(Math.cos(a)*0.5,1.0,Math.sin(a)*0.5);
+      frond.rotation.z=Math.cos(a)*0.55; frond.rotation.x=-Math.sin(a)*0.55;
+      petals.add(frond);
+    }
+    const core=new THREE.Mesh(new THREE.SphereGeometry(0.26,10,8), coreMat);
+    core.position.y=0.5; petals.add(core);
+  } else if(def.kind==='shroom'){
+    const stem=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.34,1.1,8),
+      new THREE.MeshStandardMaterial({ color:0xfff3d6, roughness:.8 }));
+    stem.position.y=0.55; g.add(stem);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(0.85,14,10,0,TAU,0,Math.PI/2),
+      new THREE.MeshStandardMaterial({ color:def.color, emissive:def.color, emissiveIntensity:0.9, roughness:.5 }));
+    cap.position.y=1.1; cap.scale.y=0.75; cap.castShadow=true; g.add(cap);
+    for(let i=0;i<6;i++){ const a=i/6*TAU;
+      const dot=new THREE.Mesh(new THREE.SphereGeometry(0.09,6,6),
+        new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xffffff, emissiveIntensity:0.4 }));
+      dot.position.set(Math.cos(a)*0.5,1.45+((i%2)*0.14),Math.sin(a)*0.5); g.add(dot); }
+    petals.position.y=0;
+  }
+  // ground ring so the plant reads from afar
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.9,1.15,24),
+    new THREE.MeshBasicMaterial({ color:def.color, transparent:true, opacity:0.55, side:THREE.DoubleSide }));
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.06; g.add(ring);
+  g.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
+  g.userData={ def, idx, petals, glow, ring, coreMat, bloomed:false, bloomT:0, phase:rng()*TAU };
+  world.add(g); plants.push(g); return g;
+}
+PLANT_DEFS.forEach((d,i)=>buildPlant(d,i));
+
+/* ---------------- pond, lily pads, koi ---------------- */
+const pond = { mesh:null, basePos:null, koi:[] };
+{
+  const geo=new THREE.CircleGeometry(6, 40, 0, TAU);
+  const mat=new THREE.MeshStandardMaterial({ color:0x2fa8c9, transparent:true, opacity:0.85,
+    roughness:0.15, metalness:0.1, emissive:0x0a4a66, emissiveIntensity:0.5 });
+  const m=new THREE.Mesh(geo, mat);
+  m.rotation.x=-Math.PI/2; m.position.set(8, CONFIG.islandTopY+0.28, -6);
+  m.receiveShadow=true; world.add(m);
+  pond.mesh=m; pond.basePos=m.geometry.attributes.position.array.slice();
+  // rim stones
+  const rimMat=new THREE.MeshStandardMaterial({ color:0xb8ab90, roughness:1 });
+  for(let i=0;i<12;i++){ const a=i/12*TAU;
+    const s=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(0.4,0.65),0), rimMat);
+    s.position.set(8+Math.cos(a)*6.2, CONFIG.islandTopY+0.35, -6+Math.sin(a)*6.2);
+    s.rotation.set(rng()*TAU,rng()*TAU,0); world.add(s); }
+  // lily pads
+  for(let i=0;i<5;i++){ const a=rng()*TAU, r=rand(1,4.4);
+    const pad=new THREE.Mesh(new THREE.CylinderGeometry(rand(0.5,0.85),rand(0.5,0.85),0.08,10),
+      new THREE.MeshStandardMaterial({ color:0x2f8f5f, roughness:1 }));
+    pad.position.set(8+Math.cos(a)*r, CONFIG.islandTopY+0.34, -6+Math.sin(a)*r);
+    world.add(pad); }
+  // koi: simple orange/white fish swimming in circles
+  const koiCols=[0xff7f3f,0xffffff,0xffc46b];
+  for(let i=0;i<3;i++){
+    const k=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.ConeGeometry(0.22,1.0,8),
+      new THREE.MeshStandardMaterial({ color:koiCols[i], roughness:.6 }));
+    body.rotation.x=Math.PI/2; k.add(body);
+    const tail=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.5,4),
+      new THREE.MeshStandardMaterial({ color:koiCols[i], roughness:.6, transparent:true, opacity:0.9 }));
+    tail.rotation.x=-Math.PI/2; tail.position.z=-0.65; k.add(tail);
+    k.userData={ a:rng()*TAU, r:rand(2,4.2), speed:rand(0.25,0.45)*(i%2?1:-1) };
+    world.add(k); pond.koi.push(k);
+  }
+}
+
+/* lantern posts along the paths */
+const lanterns=[];
+{
+  const postMat=new THREE.MeshStandardMaterial({ color:0x4a3220, roughness:1 });
+  const lampMat=new THREE.MeshStandardMaterial({ color:0xffc46b, emissive:0xffa62b, emissiveIntensity:1.8 });
+  [[-6,14],[10,10],[-13,-8],[16,-4],[0,-14],[-20,-10]].forEach(([x,z])=>{
+    const g=new THREE.Group(); g.position.set(x, CONFIG.islandTopY, z);
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.13,2.4,6), postMat);
+    post.position.y=1.2; post.castShadow=true; g.add(post);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.34,12,10), lampMat);
+    lamp.position.y=2.6; g.add(lamp);
+    const cap=new THREE.Mesh(new THREE.ConeGeometry(0.5,0.35,8), postMat);
+    cap.position.y=3.0; g.add(cap);
+    const glow=glowSprite(0xffc46b, 3.2, 0.55); glow.position.y=2.6; g.add(glow);
+    g.userData={ glow, lampMat };
+    world.add(g); lanterns.push(g);
+  });
+}
+
+/* fireflies */
+let fireflies, fireflyBase;
+{
+  const n=130, pos=new Float32Array(n*3); fireflyBase=new Float32Array(n*3);
+  for(let i=0;i<n;i++){
+    const a=rng()*TAU, r=rand(2,24);
+    fireflyBase[i*3]=Math.cos(a)*r; fireflyBase[i*3+1]=CONFIG.islandTopY+rand(0.5,6);
+    fireflyBase[i*3+2]=Math.sin(a)*r;
+    pos.set([fireflyBase[i*3],fireflyBase[i*3+1],fireflyBase[i*3+2]], i*3);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  fireflies=new THREE.Points(geo, new THREE.PointsMaterial({ color:0xffe66d, size:0.35,
+    map:glowTex, transparent:true, opacity:0.35, depthWrite:false, blending:THREE.AdditiveBlending }));
+  scene.add(fireflies);
+}
+/* butterflies — flattened-sphere wings (never flat planes: planes read as glitch cards) */
+const butterflies=[];
+{
+  const wingMat=new THREE.MeshStandardMaterial({ color:0xff9ff3, roughness:.6,
+    emissive:0xd94fc0, emissiveIntensity:0.25, side:THREE.DoubleSide });
+  for(let i=0;i<5;i++){
+    const b=new THREE.Group();
+    const wl=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,8), wingMat);
+    wl.scale.set(1,0.12,1.3); wl.position.set(-0.22,0,0.08); wl.rotation.y=0.5; b.add(wl);
+    const wr=wl.clone(); wr.position.x=0.3; wr.rotation.y=-0.5; b.add(wr);
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,0.5,6),
+      new THREE.MeshStandardMaterial({ color:0x2a1a2a }));
+    body.rotation.x=Math.PI/2; b.add(body);
+    b.userData={ wl, wr, a:rng()*TAU, r:rand(4,16), h:CONFIG.islandTopY+rand(2.5,5),
+      speed:rand(0.2,0.45), phase:rng()*TAU };
+    world.add(b); butterflies.push(b);
+  }
+}
+
+/* =====================================================================
+   MESHY_SWAP — THE GARDEN KEEPER (hero model)
+   ---------------------------------------------------------------------
+   The Keeper is the ONE hero asset meant to be replaced by a Meshy
+   AI-generated GLB. Right now a procedural stand-in is built so the
+   world is complete and playable with zero external files.
+
+   SWAP PROCEDURE (for the coordinator, later — no browser work here):
+     1. Generate the Keeper in Meshy from SPEC-MODEL.md
+        (reference image → image-to-3D, Meshy 6 Lite).
+     2. Save the file as ./assets/keeper.glb  (next to this index.html).
+     3. Done — nothing else changes. On load, loadKeeperGLB() below
+        replaces the procedural body inside the SAME parent group, so
+        the wander behaviour, scale, position and interactions keep
+        working unchanged. If the file is missing or fails, the
+        procedural Keeper stays and the world never breaks.
+   Expected GLB: one friendly garden-guardian creature, ~2.4 units tall,
+   facing +Z, standing on y=0 of its own local space (see SPEC-MODEL.md).
+   ===================================================================== */
+const KEEPER_GLB_URL = './assets/keeper.glb';
+const KEEPER_TARGET_HEIGHT = 2.4;
+const keeper = new THREE.Group();
+keeper.position.set(2, CONFIG.islandTopY, -10);
+world.add(keeper);
+const keeperState = { glb:false, procedural:null, armR:null, armL:null, head:null,
+  waypoints:[[2,-10],[8,-12],[-2,-6],[6,-14],[-4,-12]], wp:0, speed:0.9, waving:0 };
+
+function buildKeeperProcedural(){
+  const g = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({ color:0x7ec850, roughness:.7 });
+  const bellyM = new THREE.MeshStandardMaterial({ color:0xe8f5c8, roughness:.8 });
+  const leafM = new THREE.MeshStandardMaterial({ color:0x2f8f5f, roughness:.8, flatShading:true });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 16), skin);
+  body.scale.set(1, 1.15, 0.9); body.position.y=1.05; body.castShadow=true; g.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), bellyM);
+  belly.scale.set(1, 1.1, 0.6); belly.position.set(0, 0.95, 0.5); g.add(belly);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), skin);
+  head.position.y=2.25; head.castShadow=true; g.add(head);
+  // leaf hat
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.7, 8), leafM);
+  hat.position.y=2.85; hat.rotation.z=0.12; g.add(hat);
+  const hatStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.08,0.35,6),
+    new THREE.MeshStandardMaterial({ color:0x6b4a2f }));
+  hatStem.position.set(0.1,3.25,0); hatStem.rotation.z=0.3; g.add(hatStem);
+  // eyes + smile
+  const eyeW = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:.3 });
+  const eyeB = new THREE.MeshStandardMaterial({ color:0x1a2a1a, roughness:.3 });
+  [-0.24,0.24].forEach(x=>{
+    const w=new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8), eyeW);
+    w.position.set(x,2.35,0.52); g.add(w);
+    const b=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,6), eyeB);
+    b.position.set(x,2.35,0.63); g.add(b);
+  });
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(0.16,0.03,6,12,Math.PI),
+    new THREE.MeshStandardMaterial({ color:0x1a2a1a }));
+  smile.position.set(0,2.12,0.55); smile.rotation.x=0.15; smile.rotation.z=Math.PI; g.add(smile);
+  // blush
+  [-0.38,0.38].forEach(x=>{
+    const bl=new THREE.Mesh(new THREE.SphereGeometry(0.09,8,6),
+      new THREE.MeshStandardMaterial({ color:0xff9fb0, emissive:0xff6b9d, emissiveIntensity:0.4 }));
+    bl.position.set(x,2.18,0.5); bl.scale.z=0.4; g.add(bl);
+  });
+  // arms
+  function arm(side){
+    const a=new THREE.Group(); a.position.set(side*0.8,1.5,0);
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.09,0.85,8), skin);
+    m.position.y=-0.35; m.castShadow=true; a.add(m);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8), bellyM);
+    hand.position.y=-0.8; a.add(hand);
+    a.rotation.z=side*0.35; g.add(a); return a;
+  }
+  keeperState.armL=arm(-1); keeperState.armR=arm(1);
+  // lantern staff in the left hand
+  const staff=new THREE.Group(); staff.position.set(-0.8,0,0.15);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,2.2,6),
+    new THREE.MeshStandardMaterial({ color:0x6b4a2f, roughness:.9 }));
+  pole.position.y=1.1; staff.add(pole);
+  const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.24,12,10),
+    new THREE.MeshStandardMaterial({ color:0xffc46b, emissive:0xffa62b, emissiveIntensity:2.2 }));
+  lamp.position.y=2.3; staff.add(lamp);
+  const lg=glowSprite(0xffc46b,2.4,0.7); lg.position.y=2.3; staff.add(lg);
+  g.add(staff);
+  keeperState.head=head; keeperState.procedural=g;
+  keeper.add(g);
+}
+buildKeeperProcedural();
+
+function fitToSize(obj, targetHeight){
+  const box=new THREE.Box3().setFromObject(obj);
+  const size=new THREE.Vector3(); box.getSize(size);
+  if(size.y<=0) return;
+  const s=targetHeight/size.y; obj.scale.setScalar(s);
+  const box2=new THREE.Box3().setFromObject(obj);
+  obj.position.y -= box2.min.y; // feet on local y=0
+}
+function loadKeeperGLB(){
+  const loader=new GLTFLoader();
+  loader.load(KEEPER_GLB_URL, (gltf)=>{
+    const model=gltf.scene;
+    model.traverse(o=>{ if(o.isMesh){ o.castShadow=true; } });
+    fitToSize(model, KEEPER_TARGET_HEIGHT);
+    if(keeperState.procedural) keeper.remove(keeperState.procedural);
+    keeper.add(model);
+    keeperState.glb=true; keeperState.procedural=null;
+    keeperState.armR=null; keeperState.armL=null; keeperState.head=null;
+    console.log('[Taman Langit] Keeper GLB loaded:', KEEPER_GLB_URL);
+  }, undefined, (err)=>{
+    console.warn('[Taman Langit] keeper.glb not found — using procedural Keeper.', err && err.message ? err.message : '');
+  });
+}
+
+/* burst particles (one pooled Points cloud, recycled) */
+const burst = { points:null, vel:null, life:null, n:240 };
+{
+  const pos=new Float32Array(burst.n*3); burst.vel=new Float32Array(burst.n*3);
+  burst.life=new Float32Array(burst.n); burst.life.fill(0);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  burst.points=new THREE.Points(geo, new THREE.PointsMaterial({ color:0xffe9a8, size:0.4,
+    map:glowTex, transparent:true, opacity:0.95, depthWrite:false, blending:THREE.AdditiveBlending }));
+  burst.points.frustumCulled=false; scene.add(burst.points);
+}
+function spawnBurst(p, color, count=42){
+  const pos=burst.points.geometry.attributes.position;
+  for(let i=0;i<burst.n && count>0;i++){
+    if(burst.life[i]>0) continue;
+    count--; burst.life[i]=rand(0.7,1.3);
+    pos.array[i*3]=p.x; pos.array[i*3+1]=p.y; pos.array[i*3+2]=p.z;
+    const a=rng()*TAU, e=rng()*Math.PI, sp=rand(1.5,4);
+    burst.vel[i*3]=Math.cos(a)*Math.cos(e)*sp;
+    burst.vel[i*3+1]=Math.abs(Math.sin(e))*sp+1.2;
+    burst.vel[i*3+2]=Math.sin(a)*Math.cos(e)*sp;
+  }
+  burst.points.material.color.set(color);
+  pos.needsUpdate=true;
+}
+
+/* ---------------- player / controls ---------------- */
+const player = {
+  pos:new THREE.Vector3(0, CONFIG.islandTopY+CONFIG.eyeHeight, 24),
+  yaw:0, pitch:-0.05, fly:false, speed:CONFIG.walkSpeed,
+  keys:new Set(), lookDX:0, lookDY:0,
+};
+const V3 = new THREE.Vector3();
+function applyLook(){
+  player.yaw -= player.lookDX*CONFIG.turnSpeed;
+  player.pitch = clamp(player.pitch - player.lookDY*CONFIG.turnSpeed, -1.35, 1.35);
+  player.lookDX=0; player.lookDY=0;
+}
+function updatePlayer(dt){
+  applyLook();
+  const fwd=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
+  const right=new THREE.Vector3(-fwd.z,0,fwd.x);
+  const mv=new THREE.Vector3();
+  const k=player.keys;
+  if(k.has('KeyW')||k.has('ArrowUp')) mv.add(fwd);
+  if(k.has('KeyS')||k.has('ArrowDown')) mv.sub(fwd);
+  if(k.has('KeyD')||k.has('ArrowRight')) mv.add(right);
+  if(k.has('KeyA')||k.has('ArrowLeft')) mv.sub(right);
+  // touch joystick vector (set by touch handlers)
+  if(touchMove.lengthSq()>0.001){
+    mv.addScaledVector(fwd, -touchMove.y);
+    mv.addScaledVector(right, touchMove.x);
+  }
+  // XR thumbstick (set by XR loop)
+  if(xrMove.lengthSq()>0.001){
+    mv.addScaledVector(fwd, -xrMove.y);
+    mv.addScaledVector(right, xrMove.x);
+  }
+  if(mv.lengthSq()>0) mv.normalize();
+  const sp=(k.has('ShiftLeft')&&!player.fly ? player.speed*1.6 : player.speed);
+  player.pos.addScaledVector(mv, sp*dt);
+  if(player.fly){
+    if(k.has('Space')) player.pos.y += player.speed*0.8*dt;
+    if(k.has('ShiftLeft')) player.pos.y -= player.speed*0.8*dt;
+    if(k.has('KeyC')) player.pos.y -= player.speed*0.5*dt;
+    player.pos.y = clamp(player.pos.y, CONFIG.islandTopY-8, 34);
+    const r=Math.hypot(player.pos.x, player.pos.z);
+    if(r>58){ player.pos.x*=58/r; player.pos.z*=58/r; }
+  }else{
+    // walking stays on the main island disc
+    const r=Math.hypot(player.pos.x, player.pos.z);
+    if(r>CONFIG.islandRadius-1.2){ player.pos.x*=(CONFIG.islandRadius-1.2)/r; player.pos.z*=(CONFIG.islandRadius-1.2)/r; }
+    player.pos.y = CONFIG.islandTopY+CONFIG.eyeHeight;
+  }
+  camera.position.copy(player.pos);
+  camera.rotation.set(0,0,0);
+  camera.rotateY(player.yaw); camera.rotateX(player.pitch);
+}
+/* mouse: drag-look, plus pointer lock when available */
+let dragging=false, lastX=0, lastY=0, pointerLocked=false;
+renderer.domElement.addEventListener('mousedown', e=>{
+  if(TOUR_MODE) return;
+  dragging=true; lastX=e.clientX; lastY=e.clientY;
+  if(renderer.domElement.requestPointerLock) {
+    try{ renderer.domElement.requestPointerLock(); }catch(_){}
+  }
+});
+addEventListener('mousemove', e=>{
+  if(TOUR_MODE) return;
+  if(pointerLocked){ player.lookDX+=e.movementX; player.lookDY+=e.movementY; }
+  else if(dragging){ player.lookDX+=e.clientX-lastX; player.lookDY+=e.clientY-lastY;
+    lastX=e.clientX; lastY=e.clientY; }
+});
+addEventListener('mouseup', ()=>{ dragging=false; });
+document.addEventListener('pointerlockchange', ()=>{
+  pointerLocked = document.pointerLockElement===renderer.domElement;
+});
+addEventListener('keydown', e=>{
+  if(e.repeat) return;
+  player.keys.add(e.code);
+  if(e.code==='KeyE') tryBloomNearest();
+  if(e.code==='KeyF') setFly(!player.fly);
+  if(e.code==='KeyN') cycleTimeOfDay();
+  if(e.code==='KeyM') toggleSound();
+});
+addEventListener('keyup', e=>player.keys.delete(e.code));
+addEventListener('blur', ()=>player.keys.clear());
+
+/* touch: left joystick + right-side look drag */
+const touchMove = new THREE.Vector2(0,0);
+const xrMove = new THREE.Vector2(0,0);
+const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints>0;
+let stickId=null, lookId=null, stickCX=0, stickCY=0, lookLX=0, lookLY=0;
+const stickEl=document.getElementById('stick'), knobEl=document.getElementById('stickKnob');
+function stickCenter(){ const r=stickEl.getBoundingClientRect();
+  return { x:r.left+r.width/2, y:r.top+r.height/2, rad:r.width/2 }; }
+renderer.domElement.addEventListener('touchstart', e=>{
+  if(TOUR_MODE) return;
+  AudioSys.resume();
+  for(const t of e.changedTouches){
+    if(t.clientX < innerWidth*0.45 && stickId===null){
+      stickId=t.identifier; const c=stickCenter(); stickCX=c.x; stickCY=c.y;
+    } else if(lookId===null){ lookId=t.identifier; lookLX=t.clientX; lookLY=t.clientY; }
+  }
+  e.preventDefault();
+},{ passive:false });
+renderer.domElement.addEventListener('touchmove', e=>{
+  for(const t of e.changedTouches){
+    if(t.identifier===stickId){
+      const c=stickCenter(), dx=(t.clientX-c.x)/(c.rad), dy=(t.clientY-c.y)/(c.rad);
+      const len=Math.hypot(dx,dy), cl=len>1?1/len:1;
+      touchMove.set(dx*cl, dy*cl);
+      knobEl.style.transform=`translate(calc(-50% + ${touchMove.x*34}px), calc(-50% + ${touchMove.y*34}px))`;
+    } else if(t.identifier===lookId){
+      player.lookDX += (t.clientX-lookLX)*2.2; player.lookDY += (t.clientY-lookLY)*2.2;
+      lookLX=t.clientX; lookLY=t.clientY;
+    }
+  }
+  e.preventDefault();
+},{ passive:false });
+function endTouch(e){
+  for(const t of e.changedTouches){
+    if(t.identifier===stickId){ stickId=null; touchMove.set(0,0);
+      knobEl.style.transform='translate(-50%,-50%)'; }
+    if(t.identifier===lookId) lookId=null;
+  }
+}
+renderer.domElement.addEventListener('touchend', endTouch);
+renderer.domElement.addEventListener('touchcancel', endTouch);
+
+/* ---------------- interaction: blooming ---------------- */
+let bloomedCount=0;
+const bloomBox=document.getElementById('bloomBox'), bloomCountEl=document.getElementById('bloomCount'),
+  bloomFill=document.getElementById('bloomFill'), promptEl=document.getElementById('prompt'),
+  plantCard=document.getElementById('plantCard'), toastEl=document.getElementById('toast');
+let cardTimer=null;
+function showToast(msg, ms=2600){
+  toastEl.textContent=msg; toastEl.style.opacity=1;
+  clearTimeout(showToast._t); showToast._t=setTimeout(()=>toastEl.style.opacity=0, ms);
+}
+function showPlantCard(def){
+  plantCard.querySelector('.nm').textContent='✦ '+def.name;
+  plantCard.querySelector('.ds').textContent=def.desc;
+  plantCard.classList.add('on');
+  clearTimeout(cardTimer); cardTimer=setTimeout(()=>plantCard.classList.remove('on'), 4200);
+}
+function bloomPlant(p, silent=false){
+  const u=p.userData; if(u.bloomed) return false;
+  u.bloomed=true; u.bloomT=0.0001; bloomedCount++;
+  bloomCountEl.textContent=bloomedCount;
+  bloomFill.style.width=(bloomedCount/CONFIG.plantCount*100)+'%';
+  const wp=new THREE.Vector3(); p.getWorldPosition(wp); wp.y+=2.2;
+  spawnBurst(wp, u.def.color, 46);
+  if(!silent){ AudioSys.chime(bloomedCount-1); showPlantCard(u.def); }
+  if(bloomedCount===CONFIG.plantCount){
+    setTimeout(()=>{ showToast('✦ Taman sepenuhnya mekar! Terima kasih sudah berkunjung ✦', 5000);
+      AudioSys.sparkle(); keeperState.waving=6; }, 900);
+  }
+  return true;
+}
+function nearestPlant(maxD){
+  let best=null, bestD=maxD;
+  for(const p of plants){
+    if(p.userData.bloomed) continue;
+    const d=p.position.distanceTo(new THREE.Vector3(player.pos.x, CONFIG.islandTopY, player.pos.z));
+    if(d<bestD){ bestD=d; best=p; }
+  }
+  return best;
+}
+function tryBloomNearest(){
+  const p=nearestPlant(CONFIG.interactDist);
+  if(p) bloomPlant(p);
+  else if(bloomedCount<CONFIG.plantCount) showToast('Dekati tanaman bercahaya dulu ✦', 1500);
+}
+
+/* ---------------- day / night ---------------- */
+let todValue = PARAM_TOD==='night' ? 1 : PARAM_TOD==='dusk' ? 0.5 : 0; // 0 day · 0.5 dusk · 1 night
+let todTarget = todValue;
+const todBtn=document.getElementById('todBtn'), todTouch=document.getElementById('todTouch'),
+  clockIcon=document.getElementById('clockIcon'), clockLabel=document.getElementById('clockLabel');
+function applyTimeOfDay(t){
+  const day = 1-smooth(clamp(t,0,1));
+  skyUniforms.topColor.value.copy(hexLerp(CONFIG.skyNightTop, CONFIG.skyDayTop, day));
+  skyUniforms.botColor.value.copy(hexLerp(CONFIG.skyNightBot, CONFIG.skyDayBot, day));
+  scene.fog.color.copy(hexLerp(CONFIG.fogNight, CONFIG.fogDay, day));
+  hemi.intensity = lerp(0.25, 0.9, day);
+  sun.intensity = lerp(0.05, 2.2, day);
+  sun.color.copy(hexLerp(0xff9a5c, CONFIG.sunDay, clamp(day*1.4,0,1))); // dusk = warm
+  moonLight.intensity = lerp(0.7, 0, day);
+  stars.material.opacity = lerp(0.95, 0, day);
+  sunDisc.material.opacity = lerp(0.12, 1, day);
+  moonDisc.material.opacity = lerp(1, 0, day);
+  fireflies.material.opacity = lerp(0.95, 0.3, day);
+  pondLight.intensity = lerp(26, 10, day);
+  lanterns.forEach(l=>{ l.userData.glow.material.opacity = lerp(0.95, 0.45, day); });
+  const label = t<0.25 ? ['☀️','Siang hari'] : t<0.75 ? ['🌇','Senja'] : ['🌙','Malam hari'];
+  clockIcon.textContent=label[0]; clockLabel.textContent=label[1];
+  todBtn.textContent = t<0.5 ? '🌙 Malam' : '☀️ Siang';
+  todTouch.innerHTML = t<0.5 ? '🌙<br>Malam' : '☀️<br>Siang';
+}
+function cycleTimeOfDay(){
+  todTarget = todTarget<0.25 ? 0.5 : todTarget<0.75 ? 1 : 0;
+  AudioSys.tone(660,0.4,'sine',0.08); AudioSys.tone(880,0.5,'sine',0.06,0.08);
+}
+
+/* ---------------- fly / sound ---------------- */
+const flyBtn=document.getElementById('flyBtn'), flyTouch=document.getElementById('flyTouch');
+function setFly(on){
+  player.fly=on;
+  flyBtn.setAttribute('aria-pressed', String(on));
+  flyBtn.textContent = on ? '🚶 Jalan' : '🕊️ Terbang';
+  flyTouch.innerHTML = on ? '🚶<br>Jalan' : '🕊️<br>Terbang';
+  showToast(on ? 'Mode terbang — Spasi naik, Shift turun' : 'Mode jalan', 1600);
+}
+const soundBtn=document.getElementById('soundBtn');
+function toggleSound(){
+  AudioSys.setMuted(!AudioSys.muted);
+  soundBtn.setAttribute('aria-pressed', String(!AudioSys.muted));
+  soundBtn.textContent = AudioSys.muted ? '🔇 Senyap' : '🔊 Suara';
+}
+
+/* ---------------- WebXR (VR) — optional, never blocks the web build ---------------- */
+const vrBtn=document.getElementById('vrBtn');
+let xrSession=null, xrControllers=[];
+function refreshVRButton(){
+  if(!('xr' in navigator)){ vrBtn.disabled=true; vrBtn.textContent='🥽 VR ✕'; return; }
+  navigator.xr.isSessionSupported('immersive-vr').then(ok=>{
+    vrBtn.disabled=!ok; vrBtn.textContent = ok ? '🥽 Masuk VR' : '🥽 VR ✕';
+    if(!ok) vrBtn.title='Headset VR tidak terdeteksi di perangkat ini';
+  }).catch(()=>{ vrBtn.disabled=true; vrBtn.textContent='🥽 VR ✕'; });
+}
+async function enterVR(){
+  if(xrSession){ try{ await xrSession.end(); }catch(_){} return; }
+  try{
+    const session=await navigator.xr.requestSession('immersive-vr',
+      { optionalFeatures:['local-floor','bounded-floor'] });
+    xrSession=session;
+    vrBtn.textContent='🥽 Keluar VR';
+    await renderer.xr.setSession(session);
+    // start from the scenic viewpoint, facing the pond + Keeper
+    player.pos.set(0, CONFIG.islandTopY+CONFIG.eyeHeight, 20); player.yaw=0.35; player.pitch=0;
+    session.addEventListener('end', ()=>{
+      xrSession=null; vrBtn.textContent='🥽 Masuk VR';
+      renderer.xr.setSession(null);
+    });
+  }catch(err){ showToast('VR tidak bisa dimulai di perangkat ini', 2200); }
+}
+function updateXR(dt){
+  if(!renderer.xr.isPresenting) return;
+  for(let i=0;i<2;i++){
+    const c=xrControllers[i]; if(!c) continue;
+    const gp=c.inputSource && c.inputSource.gamepad;
+    if(gp && gp.axes.length>=4){
+      // thumbstick: axes[2]/axes[3] (or 0/1) move the visitor
+      xrMove.set(gp.axes[2]||gp.axes[0]||0, gp.axes[3]||gp.axes[1]||0);
+      if(Math.abs(xrMove.x)<0.12 && Math.abs(xrMove.y)<0.12) xrMove.set(0,0);
+    }
+  }
+  // while presenting, the XR camera drives the view; keep the player body synced
+  const p=new THREE.Vector3(); camera.getWorldPosition(p);
+  player.pos.set(p.x, player.pos.y, p.z);
+}
+renderer.xr.addEventListener('sessionstart', ()=>{
+  xrControllers=[renderer.xr.getController(0), renderer.xr.getController(1)];
+  xrControllers.forEach(c=>{
+    c.addEventListener('selectstart', ()=>{ // squeeze / trigger blooms nearest plant
+      const p=nearestPlant(6); if(p) bloomPlant(p);
+    });
+    c.addEventListener('connected', e=>{ c.inputSource=e.data; });
+    scene.add(c);
+  });
+});
+
+/* ---------------- cinematic tour (?tour=1) — for the demo video ---------------- */
+/* Tour path: stays in the lanes BETWEEN plants (never closer than ~4 units
+   horizontally to a tall flower, camera at y≥4.5 so it clears every bloom),
+   so the lens never clips through a flower head. */
+const tourCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 6, 27),     // spawn, garden ahead
+  new THREE.Vector3(-6, 5.5, 18),  // lane between Mawar Awan and Lumen Mekar
+  new THREE.Vector3(-13, 5.5, 4),  // west grove, past the lantern tree
+  new THREE.Vector3(-4, 5.5, -4),  // island centre
+  new THREE.Vector3(8, 5, -2),     // over the pond edge
+  new THREE.Vector3(2, 4.5, -13),  // Keeper close-up
+  new THREE.Vector3(-14, 6, -14),  // north-west, looking back
+  new THREE.Vector3(-16, 7, 8),    // high west pass
+  new THREE.Vector3(10, 8, 14),    // high east pass
+  new THREE.Vector3(0, 14, 30),    // wide overview
+  new THREE.Vector3(0, 6.5, 22),   // settle back toward the Keeper
+]);
+const tourLook = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 3, 0),
+  new THREE.Vector3(-9, 3.5, 10),  // Lumen Mekar
+  new THREE.Vector3(-15, 3, -4),   // lantern tree
+  new THREE.Vector3(8, 2.5, -6),   // pond
+  new THREE.Vector3(2, 3.5, -10),  // Keeper
+  new THREE.Vector3(2, 3, -10),    // Keeper, close
+  new THREE.Vector3(0, 3, 0),      // island centre
+  new THREE.Vector3(0, 3, -6),     // pond from the west
+  new THREE.Vector3(0, 3, -6),     // pond from the east
+  new THREE.Vector3(0, 2, -6),     // whole island
+  new THREE.Vector3(2, 3.5, -10),  // Keeper, farewell
+]);
+const TOUR_DURATION = 48;
+
+/* ---------------- UI wiring ---------------- */
+const titleEl=document.getElementById('title'), hudEl=document.getElementById('hud'),
+  touchEl=document.getElementById('touch');
+function enterWorld(){
+  titleEl.classList.add('hidden');
+  if(!TOUR_MODE) hudEl.classList.add('on'); // tour mode: clean frame, no HUD
+  if(isTouch && !TOUR_MODE) touchEl.classList.add('on');
+  AudioSys.init(); AudioSys.resume();
+  refreshVRButton();
+}
+document.getElementById('enterBtn').addEventListener('click', enterWorld);
+todBtn.addEventListener('click', cycleTimeOfDay);
+todTouch.addEventListener('click', cycleTimeOfDay);
+flyBtn.addEventListener('click', ()=>setFly(!player.fly));
+flyTouch.addEventListener('click', ()=>setFly(!player.fly));
+soundBtn.addEventListener('click', toggleSound);
+vrBtn.addEventListener('click', enterVR);
+document.getElementById('bloomTouch').addEventListener('click', tryBloomNearest);
+addEventListener('resize', ()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------------- main loop ---------------- */
+/* Wall-clock time: ambient animation + the tour run on REAL elapsed time,
+   so a slow software renderer (headless SwiftShader) still plays the tour
+   at the right speed. Gameplay movement keeps the clamped dt above. */
+let wallT=0, tourBase=0;
+const tourT=()=>Math.max(0, wallT-tourBase); // tour seconds since (re)start
+const clock = new THREE.Clock();
+let fpsFrames=0, fpsTime=0, fpsValue=0;
+const tmpV = new THREE.Vector3();
+function animate(){
+  if (STEP!==null){
+    if (!window.__stepOnce) return; // frame-stepped recording: wait for the next step
+    window.__stepOnce=false;
+  }
+  const rawDt = STEP!==null ? STEP : clock.getDelta(); // frame-stepped recording ignores wall clock
+  const dt=Math.min(rawDt, 0.05);
+  wallT+=rawDt;
+  const t=wallT;
+  // fps meter (real frames per real second)
+  fpsFrames++; fpsTime+=rawDt;
+  if(fpsTime>=1){ fpsValue=Math.round(fpsFrames/fpsTime); fpsFrames=0; fpsTime=0; }
+  // time-of-day easing (tour drives it directly)
+  if(TOUR_MODE){
+    const u=clamp(tourT()/TOUR_DURATION,0,1);
+    todTarget = u<0.4 ? 0 : u<0.7 ? (u-0.4)/0.3*0.5 : 0.5+(u-0.7)/0.3*0.5;
+    todValue += (todTarget-todValue)*Math.min(1, rawDt*1.2);
+  } else {
+    todValue += (todTarget-todValue)*Math.min(1, rawDt*1.5);
+  }
+  applyTimeOfDay(todValue);
+  // camera / movement
+  if(TOUR_MODE){
+    const u=clamp(tourT()/TOUR_DURATION,0,1);
+    tourCurve.getPoint(u, tmpV); camera.position.copy(tmpV);
+    const look=tourLook.getPoint(u); camera.lookAt(look);
+    // bloom plants as the tour passes them
+    for(const p of plants){
+      if(!p.userData.bloomed && camera.position.distanceTo(
+        new THREE.Vector3(p.position.x, camera.position.y, p.position.z))<8) bloomPlant(p, true);
+    }
+    if(u>=1){ /* hold the final Keeper close-up */ }
+  } else if(FIXED_CAM){
+    camera.position.set(FIXED_CAM[0], FIXED_CAM[1], FIXED_CAM[2]);
+    camera.lookAt(new THREE.Vector3(FIXED_LOOK[0], FIXED_LOOK[1], FIXED_LOOK[2]));
+  } else {
+    updateXR(dt);
+    if(!renderer.xr.isPresenting) updatePlayer(dt);
+    else { // in VR the headset drives the camera; keep body position synced
+      camera.getWorldPosition(tmpV); player.pos.x=tmpV.x; player.pos.z=tmpV.z;
+    }
+  }
+  // plants: idle sway + bloom opening
+  for(const p of plants){
+    const u=p.userData;
+    u.petals.rotation.z=Math.sin(t*0.9+u.phase)*0.03;
+    u.glow.material.opacity=(u.bloomed?0.65:0.4)+Math.sin(t*2+u.phase)*0.1;
+    if(u.bloomT>0 && u.bloomT<1){
+      u.bloomT=Math.min(1, u.bloomT+dt/1.4);
+      const e=smooth(u.bloomT);
+      u.petals.children.forEach(ch=>{
+        if(ch.userData.openRotX!==undefined) ch.rotation.x=lerp(ch.userData.closedRotX, ch.userData.openRotX, e);
+      });
+      u.coreMat.emissiveIntensity=lerp(1.6,3.2,e);
+      u.glow.scale.setScalar(3.4+e*1.4);
+      u.ring.material.opacity=lerp(0.55,0.18,e);
+    }
+  }
+  // pond ripple
+  {
+    const pos=pond.mesh.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const bx=pond.basePos[i*3], by=pond.basePos[i*3+1];
+      pos.array[i*3+2]=Math.sin(bx*0.9+t*1.4)*0.07+Math.cos(by*0.8+t*1.1)*0.07;
+    }
+    pos.needsUpdate=true;
+  }
+  // koi
+  for(const k of pond.koi){
+    const u=k.userData; u.a+=u.speed*dt;
+    k.position.set(8+Math.cos(u.a)*u.r, CONFIG.islandTopY+0.32, -6+Math.sin(u.a)*u.r);
+    k.rotation.y=-u.a+(u.speed>0?0:Math.PI);
+    k.position.y+=Math.sin(t*2+u.a)*0.03;
+  }
+  // clouds drift
+  for(const c of clouds){
+    c.position.x+=c.userData.speed*dt;
+    c.position.y+=Math.sin(t*0.25+c.userData.phase)*0.08*dt*10*0.1;
+    if(c.position.x>85) c.position.x=-85;
+  }
+  // fireflies wander
+  {
+    const pos=fireflies.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      pos.array[i*3]  =fireflyBase[i*3]  +Math.sin(t*0.5+i*1.7)*1.2;
+      pos.array[i*3+1]=fireflyBase[i*3+1]+Math.sin(t*0.8+i*2.3)*0.7;
+      pos.array[i*3+2]=fireflyBase[i*3+2]+Math.cos(t*0.4+i*1.3)*1.2;
+    }
+    pos.needsUpdate=true;
+  }
+  // butterflies
+  for(const b of butterflies){
+    const u=b.userData; u.a+=u.speed*dt;
+    b.position.set(Math.cos(u.a)*u.r, u.h+Math.sin(t+u.phase)*0.5, Math.sin(u.a)*u.r);
+    b.rotation.y=-u.a;
+    const flap=Math.sin(t*14+u.phase)*0.9;
+    u.wl.rotation.y=0.5+flap; u.wr.rotation.y=-0.5-flap;
+  }
+  // Keeper: wander between waypoints, bob, face player / wave
+  {
+    const ks=keeperState;
+    const wp=ks.waypoints[ks.wp];
+    const dx=wp[0]-keeper.position.x, dz=wp[1]-keeper.position.z;
+    const dist=Math.hypot(dx,dz);
+    const playerD=Math.hypot(player.pos.x-keeper.position.x, player.pos.z-keeper.position.z);
+    if(playerD<4.5){
+      keeper.rotation.y=Math.atan2(player.pos.x-keeper.position.x, player.pos.z-keeper.position.z);
+      if(ks.waving<=0) ks.waving=2.2; // wave hello when the visitor comes close
+    } else if(dist>0.4){
+      keeper.position.x+=dx/dist*ks.speed*dt;
+      keeper.position.z+=dz/dist*ks.speed*dt;
+      keeper.rotation.y=Math.atan2(dx,dz);
+    } else {
+      ks.wp=(ks.wp+1)%ks.waypoints.length;
+    }
+    const body=ks.procedural||keeper.children[0];
+    if(body) body.position.y=Math.sin(t*2.2)*0.06;
+    if(ks.head) ks.head.rotation.y=Math.sin(t*0.6)*0.25;
+    if(ks.waving>0){
+      ks.waving-=dt;
+      if(ks.armR) ks.armR.rotation.z=-2.2+Math.sin(t*9)*0.45;
+    } else if(ks.armR) ks.armR.rotation.z=lerp(ks.armR.rotation.z, 0.35, dt*4);
+  }
+  // burst particles
+  {
+    const pos=burst.points.geometry.attributes.position;
+    for(let i=0;i<burst.n;i++){
+      if(burst.life[i]<=0){ pos.array[i*3+1]=-100; continue; }
+      burst.life[i]-=dt;
+      pos.array[i*3]+=burst.vel[i*3]*dt;
+      pos.array[i*3+1]+=burst.vel[i*3+1]*dt;
+      pos.array[i*3+2]+=burst.vel[i*3+2]*dt;
+      burst.vel[i*3+1]-=3.5*dt;
+    }
+    pos.needsUpdate=true;
+    burst.points.material.opacity=Math.max(0, Math.min(1, burst.life.reduce((a,b)=>a+b,0)/20));
+  }
+  // interaction prompt
+  if(!TOUR_MODE && !FIXED_CAM && !renderer.xr.isPresenting){
+    const p=nearestPlant(CONFIG.interactDist);
+    promptEl.classList.toggle('on', !!p);
+  } else promptEl.classList.remove('on');
+  // sun/moon slow drift
+  sunDisc.position.x=90*Math.cos(t*0.004); sunDisc.position.z=-120+90*Math.sin(t*0.004)*0.2;
+  renderer.render(scene, camera);
+}
+
+/* ---------------- boot ---------------- */
+applyTimeOfDay(todValue);
+loadKeeperGLB(); // MESHY_SWAP: loads ./assets/keeper.glb when present, else procedural Keeper
+if(BLOOM_ALL) plants.forEach(p=>bloomPlant(p, true));
+if(AUTOSTART) enterWorld();
+if(FIXED_CAM){ titleEl.classList.add('hidden'); hudEl.classList.remove('on'); }
+renderer.setAnimationLoop(animate);
+
+/* reset the tour to its start (used by the video recorder before capturing):
+   tour clock back to zero and every plant un-bloomed, so the recording
+   starts clean at the spawn viewpoint in daylight. */
+function resetTour(){
+  tourBase=wallT;
+  bloomedCount=0;
+  bloomCountEl.textContent='0'; bloomFill.style.width='0%';
+  for(const p of plants){
+    const u=p.userData; u.bloomed=false; u.bloomT=0;
+    u.petals.children.forEach(ch=>{
+      if(ch.userData.closedRotX!==undefined) ch.rotation.x=ch.userData.closedRotX;
+    });
+    u.coreMat.emissiveIntensity=1.6;
+    u.glow.scale.setScalar(3.4);
+    u.ring.material.opacity=0.55;
+  }
+}
+
+/* debug / test hook (used by the local Playwright playtest, harmless in production) */
+window.__taman={
+  ready:true,
+  fps:()=>fpsValue,
+  bloomCount:()=>bloomedCount,
+  plantTotal:()=>plants.length,
+  keeperGLB:()=>keeperState.glb,
+  playerPos:()=>[player.pos.x, player.pos.y, player.pos.z],
+  teleport:(x,y,z,yaw=0)=>{ player.pos.set(x,y,z); player.yaw=yaw; },
+  bloomPlant:(i)=>bloomPlant(plants[i]),
+  setTod:(v)=>{ todTarget=v; },
+  tod:()=>todValue,
+  tourProgress:()=>clamp(tourT()/TOUR_DURATION,0,1),
+  tourRestart:()=>resetTour(),
+};
+</script>
+</body>
+</html>
